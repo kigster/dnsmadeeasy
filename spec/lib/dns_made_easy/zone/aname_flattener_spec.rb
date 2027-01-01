@@ -77,6 +77,17 @@ RSpec.describe DnsMadeEasy::Zone::AnameFlattener do
       end
     end
 
+    context 'when an apex target does not resolve' do
+      let(:aname) { DnsMadeEasy::Zone::Record.new(owner: 'www', type: 'ANAME', value: '@') }
+      let(:resolver) { ->(_target) { [] } }
+
+      describe 'errors' do
+        subject { result.failure }
+
+        it { is_expected.to include('Unable to resolve ANAME target example.com. for --strict-rfc export') }
+      end
+    end
+
     context 'when resolution raises' do
       let(:resolver) { ->(_target) { raise Resolv::ResolvError, 'timeout' } }
 

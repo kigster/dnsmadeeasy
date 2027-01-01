@@ -220,6 +220,35 @@ RSpec.describe 'dme zone', type: :aruba do
     end
   end
 
+  describe 'export with --strict-rfc and an ANAME that points at the apex' do
+    subject(:output) { last_command_started.stdout }
+
+    let(:remote_records_data) { [{ 'id' => 1, 'name' => 'www', 'type' => 'ANAME', 'value' => '', 'ttl' => 300 }] }
+    let(:dns) { instance_double(Resolv::DNS) }
+    let(:address) { instance_double(Resolv::DNS::Resource::IN::A, address: '203.0.113.80') }
+
+    before do
+      allow(Resolv::DNS).to receive(:open).and_yield(dns)
+      allow(dns).to receive(:getresources).with('example.com.', Resolv::DNS::Resource::IN::A).and_return([address])
+      run_command_and_stop('dme zone export example.com --strict-rfc --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    it { is_expected.to include('www                                  IN A       203.0.113.80') }
+  end
+
+  describe 'export of a domain typed in mixed case' do
+    subject(:output) { last_command_started.stdout }
+
+    let(:remote_records_data) do
+      [{ 'id' => 1, 'name' => 'web', 'type' => 'CNAME', 'value' => 'example.com.', 'ttl' => 300 }]
+    end
+
+    before { run_command_and_stop('dme zone export Example.com --api-key=cli-key --api-secret=cli-secret') }
+
+    it { is_expected.to include('$ORIGIN example.com.') }
+    it { is_expected.to include('web                                  IN CNAME   @') }
+  end
+
   describe 'export with --strict-rfc and no ANAME records' do
     subject(:error_output) { last_command_started.stderr }
 

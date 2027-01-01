@@ -27,8 +27,9 @@ module DnsMadeEasy
 
         records.each do |record|
           if record.type == 'ANAME'
-            addresses = resolve(record)
-            return Failure(["Unable to resolve ANAME target #{record.value} for --strict-rfc export"]) if addresses.empty?
+            host = record.value == '@' ? origin : record.value
+            addresses = resolve(host)
+            return Failure(["Unable to resolve ANAME target #{host} for --strict-rfc export"]) if addresses.empty?
 
             addresses.each { |address| flattened << record.new(type: 'A', value: address) }
             notices << flatten_notice(record, addresses)
@@ -46,8 +47,8 @@ module DnsMadeEasy
                   :origin,
                   :resolver
 
-      def resolve(record)
-        resolver.call(record.value == '@' ? origin : record.value)
+      def resolve(host)
+        resolver.call(host)
       rescue Resolv::ResolvError
         []
       end

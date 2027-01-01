@@ -116,7 +116,7 @@ module DnsMadeEasy
             configure_authentication(credentials: options[:credentials], api_key: options[:api_key],
                                      api_secret: options[:api_secret])
 
-            domain = options.fetch(:domain)
+            domain = options.fetch(:domain).downcase
             export_ttl = options[:ttl] || 300
             result = DnsMadeEasy::Zone::RemoteAdapter.new(
               DnsMadeEasy.client.records_for(domain),
