@@ -2,6 +2,7 @@
 
 require 'dry/monads'
 require 'dnsmadeeasy/zone/apply_result'
+require 'dnsmadeeasy/zone/text_value'
 require 'tty-spinner'
 
 module DnsMadeEasy
@@ -18,7 +19,7 @@ module DnsMadeEasy
       RETRY_ATTEMPTS = 3
       RETRY_BASE_SLEEP = 1.0
 
-      # rubocop:disable Metrics/ParameterLists -- dependency-injected executor
+      # rubocop:disable-next Metrics/ParameterLists -- dependency-injected executor
       def initialize(client:, domain:, plan:, remote_records:, mode: :merge, spinner_factory: nil, spinner_output: $stderr,
                      max_threads: DEFAULT_MAX_THREADS, sleeper: nil)
         @client = client
@@ -30,7 +31,6 @@ module DnsMadeEasy
         @max_threads = [max_threads.to_i, 1].max
         @sleeper = sleeper || ->(seconds) { sleep(seconds) }
       end
-      # rubocop:enable Metrics/ParameterLists
 
       def executable_action_count
         executable_actions.length
@@ -161,21 +161,23 @@ module DnsMadeEasy
       end
 
       def create_record(record)
-        client.create_record(domain, api_owner(record), record.type, record.value, record_options(record))
+        client.create_record(domain, api_owner(record), record.type, api_value(record), record_options(record))
       end
 
       def update_record(action)
         provider_id = provider_id_for(action.remote_record)
         client.update_record(domain, provider_id, api_owner(action.desired_record), action.desired_record.type,
-                             action.desired_record.value, record_options(action.desired_record))
+                             api_value(action.desired_record), record_options(action.desired_record))
       end
 
       def delete_record(record)
         client.delete_record(domain, provider_id_for(record))
       end
 
+      # Matches by identity: the API may return two spellings of one target, and
+      # those become equal records with different ids.
       def provider_id_for(record)
-        provider_record = remote_records.provider_records.find { |candidate| candidate.record == record }
+        provider_record = remote_records.provider_records.find { |candidate| candidate.record.equal?(record) }
         raise KeyError, "No provider id for #{record.owner} #{record.type}" unless provider_record&.provider_id
 
         provider_record.provider_id
@@ -195,6 +197,14 @@ module DnsMadeEasy
 
       def api_owner(record)
         record.owner == '@' ? '' : record.owner
+      end
+
+      # The API splits long text by itself. octoDNS and DNSControl both send such
+      # a value in quotes, so this does too.
+      def api_value(record)
+        return record.value unless %w[TXT SPF].include?(record.type)
+
+        record.value.length > TextValue::MAX_STRING_LENGTH ? %("#{record.value}") : record.value
       end
 
       def record_options(record)

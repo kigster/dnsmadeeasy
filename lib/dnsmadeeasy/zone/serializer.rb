@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'dnsmadeeasy/zone/file'
+require 'dnsmadeeasy/zone/text_value'
 
 module DnsMadeEasy
   module Zone
@@ -103,16 +104,10 @@ module DnsMadeEasy
         when 'SRV'
           "#{record.priority} #{record.weight} #{record.port} #{record.value}"
         when 'TXT', 'SPF'
-          quote_text(record.value)
+          TextValue.quote(record.value)
         else
           record.value
         end
-      end
-
-      def quote_text(value)
-        return value if value.start_with?('"') && value.end_with?('"')
-
-        %("#{value}")
       end
     end
   end

@@ -4,6 +4,7 @@ require 'dry/monads'
 require 'dnsmadeeasy/zone/provider_record'
 require 'dnsmadeeasy/zone/record'
 require 'dnsmadeeasy/zone/remote_records'
+require 'dnsmadeeasy/zone/text_value'
 
 module DnsMadeEasy
   module Zone
@@ -69,13 +70,31 @@ module DnsMadeEasy
         )
       end
 
-      # DME returns TXT/SPF values with the zone-file quotes embedded, while
-      # Record holds unquoted text (Parser strips, Serializer re-quotes).
       def record_value(remote_record)
         value = remote_record['value']
-        return value unless %w[TXT SPF].include?(remote_record['type'])
 
-        value.delete_prefix('"').delete_suffix('"')
+        case remote_record['type']
+        when 'TXT', 'SPF' then TextValue.parse(value)
+        when *Types::HOST_TARGET_TYPES then host_target(value)
+        else value
+        end
+      end
+
+      # DME stores targets relative to the zone, so an empty one is the apex.
+      # Emits the same form as Parser ("@" for the apex, FQDN for the rest), so
+      # that an exported zone plans clean against itself.
+      #
+      # @param value [String] target as returned by the API
+      # @return [String] "@" or an FQDN with its trailing dot
+      def host_target(value)
+        return '@' if ['', '@', origin].include?(value)
+
+        value.end_with?('.') ? value : "#{value}.#{origin}"
+      end
+
+      # @return [String] the zone name with its trailing dot
+      def origin
+        "#{domain.delete_suffix('.')}."
       end
 
       def owner(remote_record)

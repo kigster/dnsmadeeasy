@@ -5,6 +5,7 @@ require 'dry/monads'
 require 'dnsmadeeasy/zone/file'
 require 'dnsmadeeasy/zone/record'
 require 'dnsmadeeasy/zone/record_set'
+require 'dnsmadeeasy/zone/text_value'
 
 module DnsMadeEasy
   module Zone
@@ -125,10 +126,10 @@ module DnsMadeEasy
         case record_type
         when 'A', 'AAAA'
           provider_record.address
-        when 'ANAME', 'CNAME', 'MX', 'NS', 'PTR', 'SRV'
+        when *Types::HOST_TARGET_TYPES
           normalize_target(provider_record.domainname, origin)
         when 'SPF', 'TXT'
-          normalize_text_value(provider_record.data)
+          TextValue.parse(provider_record.data)
         end
       end
 
@@ -151,10 +152,6 @@ module DnsMadeEasy
         return origin if name == '@'
 
         name.end_with?('.') ? name : "#{name}.#{origin}"
-      end
-
-      def normalize_text_value(value)
-        value.delete_prefix('"').delete_suffix('"')
       end
 
       def record_metadata(provider_record, record_type)

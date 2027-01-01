@@ -6,7 +6,6 @@ require 'yaml'
 
 RSpec.describe 'dme zone', type: :aruba do
   before do
-    setup_aruba
     allow(DnsMadeEasy).to receive(:client).and_return(client)
     write_file('valid.zone', File.read('spec/fixtures/zones/valid.zone'))
     write_file('formatted.zone', File.read('spec/fixtures/zones/formatted.zone'))
@@ -184,6 +183,99 @@ RSpec.describe 'dme zone', type: :aruba do
         it { is_expected.to include('Flattened ANAME @ -> cdn.example.net. into A 203.0.113.80 (point-in-time snapshot)') }
       end
     end
+  end
+
+  describe 'records that point inside the zone' do
+    let(:remote_records_data) do
+      [
+        { 'id' => 1, 'name' => '', 'type' => 'A', 'value' => '203.0.113.10', 'ttl' => 300 },
+        { 'id' => 2, 'name' => 'www', 'type' => 'CNAME', 'value' => '', 'ttl' => 300 },
+        { 'id' => 3, 'name' => 'web', 'type' => 'CNAME', 'value' => 'example.com.', 'ttl' => 300 },
+        { 'id' => 4, 'name' => 'nas', 'type' => 'CNAME', 'value' => 'storage', 'ttl' => 300 }
+      ]
+    end
+
+    before do
+      run_command_and_stop('dme zone export example.com --output=apex.zone --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    describe 'export' do
+      subject(:output_file) { read('apex.zone') }
+
+      it { is_expected.to include('www                                  IN CNAME   @') }
+      it { is_expected.to include('web                                  IN CNAME   @') }
+      it { is_expected.to include('nas                                  IN CNAME   storage.example.com.') }
+    end
+
+    describe 'plan of the exported file' do
+      subject(:plan) { JSON.parse(last_command_started.stdout) }
+
+      before do
+        run_command_and_stop('dme zone plan example.com apex.zone --format=json --api-key=cli-key --api-secret=cli-secret')
+      end
+
+      its(['creates']) { is_expected.to be_empty }
+      its(['updates']) { is_expected.to be_empty }
+      its(['skipped_deletes']) { is_expected.to be_empty }
+    end
+  end
+
+  # The API splits text over 255 characters and marks each break with "".
+  describe 'a DKIM key longer than 255 characters' do
+    let(:remote_records_data) do
+      [{ 'id' => 1, 'name' => 'mail._domainkey', 'type' => 'TXT', 'value' => %("#{'k' * 255}""#{'z' * 50}"), 'ttl' => 300 }]
+    end
+
+    before do
+      run_command_and_stop('dme zone export example.com --output=dkim.zone --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    describe 'export' do
+      subject(:output_file) { read('dkim.zone') }
+
+      it { is_expected.to include(%(mail._domainkey                      IN TXT     "#{'k' * 255}" "#{'z' * 50}")) }
+    end
+
+    describe 'plan of the exported file' do
+      subject(:plan) { JSON.parse(last_command_started.stdout) }
+
+      before do
+        run_command_and_stop('dme zone plan example.com dkim.zone --format=json --api-key=cli-key --api-secret=cli-secret')
+      end
+
+      its(['creates']) { is_expected.to be_empty }
+      its(['updates']) { is_expected.to be_empty }
+      its(['skipped_deletes']) { is_expected.to be_empty }
+    end
+  end
+
+  describe 'export with --strict-rfc and an ANAME that points at the apex' do
+    subject(:output) { last_command_started.stdout }
+
+    let(:remote_records_data) { [{ 'id' => 1, 'name' => 'www', 'type' => 'ANAME', 'value' => '', 'ttl' => 300 }] }
+    let(:dns) { instance_double(Resolv::DNS) }
+    let(:address) { instance_double(Resolv::DNS::Resource::IN::A, address: '203.0.113.80') }
+
+    before do
+      allow(Resolv::DNS).to receive(:open).and_yield(dns)
+      allow(dns).to receive(:getresources).with('example.com.', Resolv::DNS::Resource::IN::A).and_return([address])
+      run_command_and_stop('dme zone export example.com --strict-rfc --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    it { is_expected.to include('www                                  IN A       203.0.113.80') }
+  end
+
+  describe 'export of a domain typed in mixed case' do
+    subject(:output) { last_command_started.stdout }
+
+    let(:remote_records_data) do
+      [{ 'id' => 1, 'name' => 'web', 'type' => 'CNAME', 'value' => 'example.com.', 'ttl' => 300 }]
+    end
+
+    before { run_command_and_stop('dme zone export Example.com --api-key=cli-key --api-secret=cli-secret') }
+
+    it { is_expected.to include('$ORIGIN example.com.') }
+    it { is_expected.to include('web                                  IN CNAME   @') }
   end
 
   describe 'export with --strict-rfc and no ANAME records' do

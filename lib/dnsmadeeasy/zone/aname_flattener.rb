@@ -12,8 +12,12 @@ module DnsMadeEasy
     class AnameFlattener
       include Dry::Monads[:result]
 
-      def initialize(records, resolver: nil)
+      # @param records [Array<Record>] records to flatten
+      # @param domain [String] zone that an "@" target refers to
+      # @param resolver [#call, nil] maps a host name to an array of addresses
+      def initialize(records, domain:, resolver: nil)
         @records = records
+        @origin = "#{domain.delete_suffix('.')}."
         @resolver = resolver || default_resolver
       end
 
@@ -23,8 +27,9 @@ module DnsMadeEasy
 
         records.each do |record|
           if record.type == 'ANAME'
-            addresses = resolve(record)
-            return Failure(["Unable to resolve ANAME target #{record.value} for --strict-rfc export"]) if addresses.empty?
+            host = record.value == '@' ? origin : record.value
+            addresses = resolve(host)
+            return Failure(["Unable to resolve ANAME target #{host} for --strict-rfc export"]) if addresses.empty?
 
             addresses.each { |address| flattened << record.new(type: 'A', value: address) }
             notices << flatten_notice(record, addresses)
@@ -39,10 +44,11 @@ module DnsMadeEasy
       private
 
       attr_reader :records,
+                  :origin,
                   :resolver
 
-      def resolve(record)
-        resolver.call(record.value)
+      def resolve(host)
+        resolver.call(host)
       rescue Resolv::ResolvError
         []
       end
