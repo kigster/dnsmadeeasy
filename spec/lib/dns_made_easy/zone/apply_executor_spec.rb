@@ -122,6 +122,31 @@ RSpec.describe DnsMadeEasy::Zone::ApplyExecutor do
       end
     end
 
+    # As when the API returns both "mail" and "mail.example.com." as targets.
+    context 'when two remote records are equal' do
+      let(:remote_mx) do
+        Array.new(2) { DnsMadeEasy::Zone::Record.new(owner: '@', type: 'MX', value: 'mail.example.com.', priority: 10) }
+      end
+      let(:desired_mx) do
+        %w[mx1.example.net. mx2.example.net.].map { |value| remote_mx.first.new(value: value) }
+      end
+      let(:plan) { DnsMadeEasy::Zone::Diff.new(desired_records: desired_mx, remote_records: remote_mx).call }
+      let(:remote_records) do
+        DnsMadeEasy::Zone::RemoteRecords.new(
+          provider_records: remote_mx.zip([101, 102]).map do |record, id|
+            DnsMadeEasy::Zone::ProviderRecord.new(record: record, provider_id: id)
+          end
+        )
+      end
+
+      it 'updates each record under its own id' do
+        expect(client).to receive(:update_record).with(domain, 101, '', 'MX', 'mx1.example.net.', anything)
+        expect(client).to receive(:update_record).with(domain, 102, '', 'MX', 'mx2.example.net.', anything)
+
+        result
+      end
+    end
+
     context 'with add-only mode' do
       let(:mode) { :add_only }
 

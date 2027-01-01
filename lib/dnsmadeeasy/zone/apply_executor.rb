@@ -173,8 +173,10 @@ module DnsMadeEasy
         client.delete_record(domain, provider_id_for(record))
       end
 
+      # Matches by identity: the API may return two spellings of one target, and
+      # those become equal records with different ids.
       def provider_id_for(record)
-        provider_record = remote_records.provider_records.find { |candidate| candidate.record == record }
+        provider_record = remote_records.provider_records.find { |candidate| candidate.record.equal?(record) }
         raise KeyError, "No provider id for #{record.owner} #{record.type}" unless provider_record&.provider_id
 
         provider_record.provider_id
