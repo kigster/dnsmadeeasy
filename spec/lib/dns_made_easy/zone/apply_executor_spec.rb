@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-# rubocop:disable RSpec/MultipleMemoizedHelpers
+# rubocop:disable-next RSpec/MultipleMemoizedHelpers
 RSpec.describe DnsMadeEasy::Zone::ApplyExecutor do
   describe '#call' do
     subject(:result) do
@@ -228,4 +228,3 @@ RSpec.describe DnsMadeEasy::Zone::ApplyExecutor do
     its(:executable_action_count) { is_expected.to eq(1) }
   end
 end
-# rubocop:enable RSpec/MultipleMemoizedHelpers

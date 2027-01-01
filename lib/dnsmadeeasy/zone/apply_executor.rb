@@ -18,7 +18,7 @@ module DnsMadeEasy
       RETRY_ATTEMPTS = 3
       RETRY_BASE_SLEEP = 1.0
 
-      # rubocop:disable Metrics/ParameterLists -- dependency-injected executor
+      # rubocop:disable-next Metrics/ParameterLists -- dependency-injected executor
       def initialize(client:, domain:, plan:, remote_records:, mode: :merge, spinner_factory: nil, spinner_output: $stderr,
                      max_threads: DEFAULT_MAX_THREADS, sleeper: nil)
         @client = client
@@ -30,7 +30,6 @@ module DnsMadeEasy
         @max_threads = [max_threads.to_i, 1].max
         @sleeper = sleeper || ->(seconds) { sleep(seconds) }
       end
-      # rubocop:enable Metrics/ParameterLists
 
       def executable_action_count
         executable_actions.length
