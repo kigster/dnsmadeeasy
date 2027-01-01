@@ -9,6 +9,9 @@ module DnsMadeEasy
 
     DNS_RECORD_TYPES = %w[A AAAA CNAME ANAME MX NS PTR SPF SRV TXT].freeze
 
+    # Record types whose value is a host name.
+    HOST_TARGET_TYPES = %w[ANAME CNAME MX NS PTR SRV].freeze
+
     StrictString = Strict::String
     NonEmptyString = StrictString.constrained(min_size: 1)
     RecordType = StrictString.enum(*DNS_RECORD_TYPES)

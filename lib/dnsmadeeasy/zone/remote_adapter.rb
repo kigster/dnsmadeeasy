@@ -14,9 +14,6 @@ module DnsMadeEasy
       SUPPORTED_RECORD_TYPES = Types::DNS_RECORD_TYPES.freeze
       SOURCE_ID = 'dns-made-easy'
 
-      # Record types whose value is a host name.
-      HOST_TARGET_TYPES = %w[ANAME CNAME MX NS PTR SRV].freeze
-
       def initialize(response, domain:, default_ttl: 300)
         @response = response
         @domain = domain
@@ -79,7 +76,7 @@ module DnsMadeEasy
 
         case remote_record['type']
         when 'TXT', 'SPF' then value.delete_prefix('"').delete_suffix('"')
-        when *HOST_TARGET_TYPES then host_target(value)
+        when *Types::HOST_TARGET_TYPES then host_target(value)
         else value
         end
       end

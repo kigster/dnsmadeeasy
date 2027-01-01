@@ -58,7 +58,7 @@ RSpec.describe DnsMadeEasy::Zone::RemoteAdapter do
             { 'id' => 2, 'name' => 'empty-aname', 'type' => 'ANAME', 'value' => '' },
             { 'id' => 3, 'name' => 'absolute', 'type' => 'CNAME', 'value' => 'example.com.' },
             { 'id' => 4, 'name' => 'relative', 'type' => 'CNAME', 'value' => 'app' },
-            { 'id' => 5, 'name' => 'external', 'type' => 'CNAME', 'value' => 'www.example.com.' }
+            { 'id' => 5, 'name' => 'external', 'type' => 'CNAME', 'value' => 'cdn.example.net.' }
           ]
         }
       end
@@ -67,7 +67,19 @@ RSpec.describe DnsMadeEasy::Zone::RemoteAdapter do
       it { is_expected.to include(have_attributes(owner: 'empty-aname', type: 'ANAME', value: '@')) }
       it { is_expected.to include(have_attributes(owner: 'absolute', value: '@')) }
       it { is_expected.to include(have_attributes(owner: 'relative', value: 'app.example.com.')) }
-      it { is_expected.to include(have_attributes(owner: 'external', value: 'www.example.com.')) }
+      it { is_expected.to include(have_attributes(owner: 'external', value: 'cdn.example.net.')) }
+    end
+
+    %w[ANAME CNAME MX NS PTR SRV].each do |type|
+      context "with #{type} targets inside the zone" do
+        subject(:values) { result.value!.records.map(&:value) }
+
+        let(:response) do
+          { 'data' => ['', 'app.dev'].map { |value| { 'name' => 'host', 'type' => type, 'value' => value } } }
+        end
+
+        it { is_expected.to eq(%w[@ app.dev.example.com.]) }
+      end
     end
 
     context 'with an empty address' do

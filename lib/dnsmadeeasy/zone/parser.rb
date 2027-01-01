@@ -125,7 +125,7 @@ module DnsMadeEasy
         case record_type
         when 'A', 'AAAA'
           provider_record.address
-        when 'ANAME', 'CNAME', 'MX', 'NS', 'PTR', 'SRV'
+        when *Types::HOST_TARGET_TYPES
           normalize_target(provider_record.domainname, origin)
         when 'SPF', 'TXT'
           normalize_text_value(provider_record.data)
