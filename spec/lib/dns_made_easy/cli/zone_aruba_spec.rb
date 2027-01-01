@@ -6,7 +6,6 @@ require 'yaml'
 
 RSpec.describe 'dme zone', type: :aruba do
   before do
-    setup_aruba
     allow(DnsMadeEasy).to receive(:client).and_return(client)
     write_file('valid.zone', File.read('spec/fixtures/zones/valid.zone'))
     write_file('formatted.zone', File.read('spec/fixtures/zones/formatted.zone'))

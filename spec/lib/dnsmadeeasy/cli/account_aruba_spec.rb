@@ -4,7 +4,6 @@ require 'spec_helper'
 
 RSpec.describe 'dme account', type: :aruba do
   before do
-    setup_aruba
     allow(DnsMadeEasy).to receive(:client).and_return(client)
   end
 

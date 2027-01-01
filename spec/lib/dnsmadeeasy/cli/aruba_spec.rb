@@ -3,8 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe 'dme CLI', type: :aruba do
-  before { setup_aruba }
-
   describe 'version' do
     subject(:output) { last_command_started.stdout }
 
