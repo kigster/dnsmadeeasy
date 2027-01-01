@@ -220,6 +220,35 @@ RSpec.describe 'dme zone', type: :aruba do
     end
   end
 
+  # The API splits text over 255 characters and marks each break with "".
+  describe 'a DKIM key longer than 255 characters' do
+    let(:remote_records_data) do
+      [{ 'id' => 1, 'name' => 'mail._domainkey', 'type' => 'TXT', 'value' => %("#{'k' * 255}""#{'z' * 50}"), 'ttl' => 300 }]
+    end
+
+    before do
+      run_command_and_stop('dme zone export example.com --output=dkim.zone --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    describe 'export' do
+      subject(:output_file) { read('dkim.zone') }
+
+      it { is_expected.to include(%(mail._domainkey                      IN TXT     "#{'k' * 255}" "#{'z' * 50}")) }
+    end
+
+    describe 'plan of the exported file' do
+      subject(:plan) { JSON.parse(last_command_started.stdout) }
+
+      before do
+        run_command_and_stop('dme zone plan example.com dkim.zone --format=json --api-key=cli-key --api-secret=cli-secret')
+      end
+
+      its(['creates']) { is_expected.to be_empty }
+      its(['updates']) { is_expected.to be_empty }
+      its(['skipped_deletes']) { is_expected.to be_empty }
+    end
+  end
+
   describe 'export with --strict-rfc and an ANAME that points at the apex' do
     subject(:output) { last_command_started.stdout }
 

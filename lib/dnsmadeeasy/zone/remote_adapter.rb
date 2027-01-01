@@ -4,6 +4,7 @@ require 'dry/monads'
 require 'dnsmadeeasy/zone/provider_record'
 require 'dnsmadeeasy/zone/record'
 require 'dnsmadeeasy/zone/remote_records'
+require 'dnsmadeeasy/zone/text_value'
 
 module DnsMadeEasy
   module Zone
@@ -69,13 +70,11 @@ module DnsMadeEasy
         )
       end
 
-      # DME returns TXT/SPF values with the zone-file quotes embedded, while
-      # Record holds unquoted text (Parser strips, Serializer re-quotes).
       def record_value(remote_record)
         value = remote_record['value']
 
         case remote_record['type']
-        when 'TXT', 'SPF' then value.delete_prefix('"').delete_suffix('"')
+        when 'TXT', 'SPF' then TextValue.parse(value)
         when *Types::HOST_TARGET_TYPES then host_target(value)
         else value
         end
