@@ -14,6 +14,9 @@ module DnsMadeEasy
       SUPPORTED_RECORD_TYPES = Types::DNS_RECORD_TYPES.freeze
       SOURCE_ID = 'dns-made-easy'
 
+      # Record types whose value is a host name.
+      HOST_TARGET_TYPES = %w[ANAME CNAME MX NS PTR SRV].freeze
+
       def initialize(response, domain:, default_ttl: 300)
         @response = response
         @domain = domain
@@ -73,9 +76,29 @@ module DnsMadeEasy
       # Record holds unquoted text (Parser strips, Serializer re-quotes).
       def record_value(remote_record)
         value = remote_record['value']
-        return value unless %w[TXT SPF].include?(remote_record['type'])
 
-        value.delete_prefix('"').delete_suffix('"')
+        case remote_record['type']
+        when 'TXT', 'SPF' then value.delete_prefix('"').delete_suffix('"')
+        when *HOST_TARGET_TYPES then host_target(value)
+        else value
+        end
+      end
+
+      # DME stores targets relative to the zone, so an empty one is the apex.
+      # Emits the same form as Parser ("@" for the apex, FQDN for the rest), so
+      # that an exported zone plans clean against itself.
+      #
+      # @param value [String] target as returned by the API
+      # @return [String] "@" or an FQDN with its trailing dot
+      def host_target(value)
+        return '@' if ['', '@', origin].include?(value)
+
+        value.end_with?('.') ? value : "#{value}.#{origin}"
+      end
+
+      # @return [String] the zone name with its trailing dot
+      def origin
+        "#{domain.delete_suffix('.')}."
       end
 
       def owner(remote_record)

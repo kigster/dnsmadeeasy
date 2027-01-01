@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe DnsMadeEasy::Zone::AnameFlattener do
   describe '#call' do
-    subject(:result) { described_class.new(records, resolver: resolver).call }
+    subject(:result) { described_class.new(records, domain: 'example.com', resolver: resolver).call }
 
     let(:resolver) { ->(_target) { ['151.101.3.52', '151.101.67.52'] } }
     let(:aname) { DnsMadeEasy::Zone::Record.new(owner: '@', type: 'ANAME', value: 'cdn.example.net.', ttl: 120) }
@@ -30,6 +30,23 @@ RSpec.describe DnsMadeEasy::Zone::AnameFlattener do
           'Flattened ANAME @ -> cdn.example.net. into A 151.101.3.52, 151.101.67.52 (point-in-time snapshot)'
         )
       end
+    end
+
+    describe 'the name passed to the resolver' do
+      subject(:resolved_names) { [].tap { |names| described_class.new(records, domain: 'example.com', resolver: recorder(names)).call } }
+
+      let(:records) do
+        %w[@ cdn.example.net.].map { |target| DnsMadeEasy::Zone::Record.new(owner: 'www', type: 'ANAME', value: target) }
+      end
+
+      def recorder(names)
+        lambda do |name|
+          names << name
+          ['203.0.113.10']
+        end
+      end
+
+      it { is_expected.to eq(%w[example.com. cdn.example.net.]) }
     end
 
     context 'without ANAME records' do

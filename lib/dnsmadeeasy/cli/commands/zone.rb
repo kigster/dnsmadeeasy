@@ -125,7 +125,7 @@ module DnsMadeEasy
             ).call
             fail_export(result.failure) if result.failure?
 
-            records_result = export_ready_records(result.value!, strict_rfc: options[:strict_rfc])
+            records_result = export_ready_records(result.value!, domain: domain, strict_rfc: options[:strict_rfc])
             fail_export(records_result.failure) if records_result.failure?
 
             records, warnings = records_result.value!
@@ -155,10 +155,10 @@ module DnsMadeEasy
             raise ReportedError, 'zone export failed'
           end
 
-          def export_ready_records(remote_records, strict_rfc:)
+          def export_ready_records(remote_records, domain:, strict_rfc:)
             return Dry::Monads::Success([remote_records.records, remote_records.warnings]) unless strict_rfc
 
-            DnsMadeEasy::Zone::AnameFlattener.new(remote_records.records).call.fmap do |(records, notices)|
+            DnsMadeEasy::Zone::AnameFlattener.new(remote_records.records, domain: domain).call.fmap do |(records, notices)|
               [records, remote_records.warnings + notices]
             end
           end

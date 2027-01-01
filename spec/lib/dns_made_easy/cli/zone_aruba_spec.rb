@@ -185,6 +185,41 @@ RSpec.describe 'dme zone', type: :aruba do
     end
   end
 
+  describe 'records that point inside the zone' do
+    let(:remote_records_data) do
+      [
+        { 'id' => 1, 'name' => '', 'type' => 'A', 'value' => '203.0.113.10', 'ttl' => 300 },
+        { 'id' => 2, 'name' => 'www', 'type' => 'CNAME', 'value' => '', 'ttl' => 300 },
+        { 'id' => 3, 'name' => 'web', 'type' => 'CNAME', 'value' => 'example.com.', 'ttl' => 300 },
+        { 'id' => 4, 'name' => 'nas', 'type' => 'CNAME', 'value' => 'storage', 'ttl' => 300 }
+      ]
+    end
+
+    before do
+      run_command_and_stop('dme zone export example.com --output=apex.zone --api-key=cli-key --api-secret=cli-secret')
+    end
+
+    describe 'export' do
+      subject(:output_file) { read('apex.zone') }
+
+      it { is_expected.to include('www                                  IN CNAME   @') }
+      it { is_expected.to include('web                                  IN CNAME   @') }
+      it { is_expected.to include('nas                                  IN CNAME   storage.example.com.') }
+    end
+
+    describe 'plan of the exported file' do
+      subject(:plan) { JSON.parse(last_command_started.stdout) }
+
+      before do
+        run_command_and_stop('dme zone plan example.com apex.zone --format=json --api-key=cli-key --api-secret=cli-secret')
+      end
+
+      its(['creates']) { is_expected.to be_empty }
+      its(['updates']) { is_expected.to be_empty }
+      its(['skipped_deletes']) { is_expected.to be_empty }
+    end
+  end
+
   describe 'export with --strict-rfc and no ANAME records' do
     subject(:error_output) { last_command_started.stderr }
 
