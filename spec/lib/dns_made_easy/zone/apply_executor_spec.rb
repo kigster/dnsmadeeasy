@@ -147,6 +147,23 @@ RSpec.describe DnsMadeEasy::Zone::ApplyExecutor do
       end
     end
 
+    context 'with TXT records' do
+      let(:short_txt) { DnsMadeEasy::Zone::Record.new(owner: 'spf', type: 'TXT', value: 'v=spf1 ~all') }
+      let(:long_txt) { DnsMadeEasy::Zone::Record.new(owner: 'dkim', type: 'TXT', value: 'k' * 300) }
+      let(:plan) do
+        DnsMadeEasy::Zone::Plan.new(
+          creates: [short_txt, long_txt].map { |record| DnsMadeEasy::Zone::PlanAction.new(action: 'create', record: record) }
+        )
+      end
+
+      it 'quotes only the value that the API has to split' do
+        expect(client).to receive(:create_record).with(domain, 'spf', 'TXT', 'v=spf1 ~all', anything)
+        expect(client).to receive(:create_record).with(domain, 'dkim', 'TXT', %("#{'k' * 300}"), anything)
+
+        result
+      end
+    end
+
     context 'with add-only mode' do
       let(:mode) { :add_only }
 

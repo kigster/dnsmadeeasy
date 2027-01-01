@@ -253,7 +253,7 @@ send                                 IN TXT     "v=spf1 include:amazonses.com ~a
 ```
 
 > [!NOTE]
-> TXT and SPF values are stored unquoted internally and quoted exactly once in zone files — regardless of whether the DME API returns them with embedded quotes. You never need to worry about double-quoting. Values over 255 characters, such as long DKIM keys, are split into several quoted strings in the zone file and joined again when it is read.
+> TXT and SPF values are stored unquoted internally and quoted exactly once in zone files — regardless of whether the DME API returns them with embedded quotes. You never need to worry about double-quoting. Values over 255 characters, such as long DKIM keys, are split into several quoted strings in the zone file and joined again when it is read. Any value written as several strings is joined this way, so records that rely on the breaks (DNS-SD, for example) are not preserved.
 
 ### Account Operations: `dmez account`
 

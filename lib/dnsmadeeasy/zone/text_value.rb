@@ -6,17 +6,21 @@ module DnsMadeEasy
     # Record holds.
     #
     # DNS limits one quoted string to 255 characters, so longer text is stored
-    # as several strings that readers join. The API splits it by itself and marks
-    # each break with "", while zone files put a space between the strings.
+    # as several strings. The API splits it by itself and marks each break with
+    # "", while zone files put a space between the strings.
+    #
+    # Every break is dropped, as SPF and DKIM readers do. Formats that keep one
+    # item per string, such as DNS-SD, are not preserved.
     module TextValue
-      # Longest string that DNS allows (RFC 1035, section 3.3).
+      # Longest string that DNS allows (RFC 1035, section 3.3). The limit is in
+      # octets; values are expected to be ASCII.
       MAX_STRING_LENGTH = 255
 
       # Where one quoted string ends and the next begins; \" is a literal quote.
       STRING_BREAK = /(?<!\\)"\s*"/
 
-      # One string's worth of text, never splitting an escape such as \".
-      STRING_CHUNK = /(?:\\.|.){1,#{MAX_STRING_LENGTH}}/mo
+      # One string's worth of text, never splitting an escape (\" or \065).
+      STRING_CHUNK = /(?:\\\d{3}|\\.|.){1,#{MAX_STRING_LENGTH}}/mo
 
       class << self
         # @example

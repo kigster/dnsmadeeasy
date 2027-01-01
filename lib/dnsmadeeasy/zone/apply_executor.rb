@@ -2,6 +2,7 @@
 
 require 'dry/monads'
 require 'dnsmadeeasy/zone/apply_result'
+require 'dnsmadeeasy/zone/text_value'
 require 'tty-spinner'
 
 module DnsMadeEasy
@@ -160,13 +161,13 @@ module DnsMadeEasy
       end
 
       def create_record(record)
-        client.create_record(domain, api_owner(record), record.type, record.value, record_options(record))
+        client.create_record(domain, api_owner(record), record.type, api_value(record), record_options(record))
       end
 
       def update_record(action)
         provider_id = provider_id_for(action.remote_record)
         client.update_record(domain, provider_id, api_owner(action.desired_record), action.desired_record.type,
-                             action.desired_record.value, record_options(action.desired_record))
+                             api_value(action.desired_record), record_options(action.desired_record))
       end
 
       def delete_record(record)
@@ -196,6 +197,14 @@ module DnsMadeEasy
 
       def api_owner(record)
         record.owner == '@' ? '' : record.owner
+      end
+
+      # The API splits long text by itself. octoDNS and DNSControl both send such
+      # a value in quotes, so this does too.
+      def api_value(record)
+        return record.value unless %w[TXT SPF].include?(record.type)
+
+        record.value.length > TextValue::MAX_STRING_LENGTH ? %("#{record.value}") : record.value
       end
 
       def record_options(record)
